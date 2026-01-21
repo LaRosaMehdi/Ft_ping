@@ -1,0 +1,109 @@
+# TESTS DE CORRECTION FT_PING
+# ============================
+
+# PRELIMINAIRES
+make clean && make  # ✅ DOIT MARCHER
+make clean && make fclean && make re  # ✅ DOIT MARCHER
+
+# CHECKING ARGUMENTS
+./ft_ping -h  # ✅ DOIT MARCHER (affiche l'aide, exit 1)
+./ft_ping '-?'  # ✅ DOIT MARCHER (affiche l'aide, exit 1) - Note: utiliser des guillemets pour zsh (échappe le ?)
+./ft_ping --help  # ✅ DOIT MARCHER (affiche l'aide, exit 1)
+./ft_ping google.com  # ❌ DOIT ÉCHOUER (pas de sudo, erreur socket "Operation not permitted")
+./ft_ping -x google.com  # ❌ DOIT ÉCHOUER (option invalide, message d'erreur)
+./ft_ping  # ❌ DOIT ÉCHOUER (pas d'argument, affiche usage, exit 1)
+
+# FT_PING IP (avec sudo)
+sudo ./ft_ping 8.8.8.8  # ✅ DOIT MARCHER (ping réussi, affiche les réponses)
+# Attendre 3-4 paquets puis CTRL+C
+
+sudo ./ft_ping 192.168.255.255  # ✅ DOIT MARCHER (ping envoyé, mais 100% packet loss car broadcast, reste silencieux sur timeouts)
+# Attendre 3-4 paquets puis CTRL+C
+
+sudo ./ft_ping -v 192.168.255.255  # ✅ DOIT MARCHER (mode verbose, reste silencieux sur timeouts)
+# Attendre 3-4 paquets puis CTRL+C
+
+# FT_PING HOSTNAME (avec sudo)
+sudo ./ft_ping google.com  # ✅ DOIT MARCHER (résolution DNS + ping réussi)
+# Attendre 3-4 paquets puis CTRL+C
+
+sudo ./ft_ping nonexistent-domain-12345.com  # ❌ DOIT ÉCHOUER (hostname inexistant, "unknown host", exit 1)
+
+sudo ./ft_ping -v nonexistent-test-12345.local  # ❌ DOIT ÉCHOUER (hostname inexistant, "unknown host", exit 1)
+
+# TESTS DE COMPORTEMENT
+sudo ./ft_ping 8.8.8.8  # ✅ DOIT MARCHER (comportement normal)
+# Envoyer 2-3 paquets puis CTRL+C
+
+sudo ./ft_ping 8.8.8.8 > output_ft_ping.txt 2>&1  # ✅ DOIT MARCHER (sortie similaire au ping système)
+ping 8.8.8.8 > output_ping.txt 2>&1
+# Attendre 3 paquets puis CTRL+C pour les deux
+diff output_ft_ping.txt output_ping.txt  # ✅ DOIT MARCHER (tolérance RTT ±30ms, dernière ligne ignorée)
+
+sudo ./ft_ping -v 8.8.8.8  # ✅ DOIT MARCHER (mode verbose)
+# Attendre quelques paquets puis CTRL+C
+
+# TESTS DE ROBUSTESSE
+./ft_ping google.com yahoo.com  # ❌ DOIT ÉCHOUER (trop d'arguments, "too many arguments", exit 1)
+./ft_ping 999.999.999.999  # ❌ DOIT ÉCHOUER (IP invalide, "unknown host" ou erreur socket si pas sudo, exit 1)
+./ft_ping this-domain-does-not-exist-12345.com  # ❌ DOIT ÉCHOUER (hostname inexistant, "unknown host" ou erreur socket si pas sudo, exit 1)
+
+# ============================================================================
+# TESTS BONUS (dans le dossier bonus/)
+# ============================================================================
+
+cd bonus
+
+# PRELIMINAIRES BONUS
+make clean && make  # ✅ DOIT MARCHER
+make clean && make fclean && make re  # ✅ DOIT MARCHER
+
+# TEST OPTION -c (count)
+sudo ./ft_ping -c 3 8.8.8.8  # ✅ DOIT MARCHER (envoie 3 paquets puis s'arrête automatiquement)
+sudo ./ft_ping --count=5 8.8.8.8  # ✅ DOIT MARCHER (envoie 5 paquets puis s'arrête)
+sudo ./ft_ping -c5 8.8.8.8  # ✅ DOIT MARCHER (format court collé)
+./ft_ping -c  # ❌ DOIT ÉCHOUER (option nécessite un argument)
+./ft_ping -c 0 8.8.8.8  # ❌ DOIT ÉCHOUER (count doit être >= 1)
+
+# TEST OPTION -i (interval)
+sudo ./ft_ping -i 2 8.8.8.8  # ✅ DOIT MARCHER (intervalle de 2 secondes entre paquets)
+sudo ./ft_ping --interval=0.5 8.8.8.8  # ✅ DOIT MARCHER (intervalle de 0.5 secondes)
+sudo ./ft_ping -i2 8.8.8.8  # ✅ DOIT MARCHER (format court collé)
+./ft_ping -i  # ❌ DOIT ÉCHOUER (option nécessite un argument)
+sudo ./ft_ping -i 0.1 -c 3 8.8.8.8  # ✅ DOIT MARCHER (intervalle rapide avec count)
+
+# TEST OPTION -t (ttl)
+sudo ./ft_ping -t 128 8.8.8.8  # ✅ DOIT MARCHER (TTL de 128)
+sudo ./ft_ping --ttl=64 8.8.8.8  # ✅ DOIT MARCHER (TTL de 64)
+sudo ./ft_ping -t128 8.8.8.8  # ✅ DOIT MARCHER (format court collé)
+./ft_ping -t  # ❌ DOIT ÉCHOUER (option nécessite un argument)
+./ft_ping -t 0 8.8.8.8  # ❌ DOIT ÉCHOUER (TTL doit être entre 1 et 255)
+./ft_ping -t 256 8.8.8.8  # ❌ DOIT ÉCHOUER (TTL doit être entre 1 et 255)
+
+# TEST OPTION -s (size)
+sudo ./ft_ping -s 100 8.8.8.8  # ✅ DOIT MARCHER (paquets de 100 bytes)
+sudo ./ft_ping --size=512 8.8.8.8  # ✅ DOIT MARCHER (paquets de 512 bytes)
+sudo ./ft_ping -s100 8.8.8.8  # ✅ DOIT MARCHER (format court collé)
+./ft_ping -s  # ❌ DOIT ÉCHOUER (option nécessite un argument)
+./ft_ping -s 20 8.8.8.8  # ❌ DOIT ÉCHOUER (taille minimale 28 bytes)
+./ft_ping -s 65508 8.8.8.8  # ❌ DOIT ÉCHOUER (taille maximale 65507 bytes)
+
+# TEST OPTION -W (timeout)
+sudo ./ft_ping -W 5 8.8.8.8  # ✅ DOIT MARCHER (timeout de 5 secondes)
+sudo ./ft_ping --timeout=3 8.8.8.8  # ✅ DOIT MARCHER (timeout de 3 secondes)
+sudo ./ft_ping -W5 8.8.8.8  # ✅ DOIT MARCHER (format court collé)
+./ft_ping -W  # ❌ DOIT ÉCHOUER (option nécessite un argument)
+./ft_ping -W 0 8.8.8.8  # ❌ DOIT ÉCHOUER (timeout doit être >= 1)
+
+# TEST COMBINAISONS D'OPTIONS
+sudo ./ft_ping -c 3 -i 2 8.8.8.8  # ✅ DOIT MARCHER (3 paquets, intervalle 2s)
+sudo ./ft_ping -c 5 -s 128 -t 64 8.8.8.8  # ✅ DOIT MARCHER (combinaison multiple)
+sudo ./ft_ping -v -c 3 -i 1 8.8.8.8  # ✅ DOIT MARCHER (verbose + count + interval)
+sudo ./ft_ping -c 3 -W 2 192.168.255.255  # ✅ DOIT MARCHER (timeout personnalisé sur host injoignable)
+
+# TEST AIDE BONUS
+./ft_ping -h  # ✅ DOIT MARCHER (affiche l'aide avec toutes les options bonus)
+./ft_ping --help  # ✅ DOIT MARCHER (affiche l'aide avec toutes les options bonus)
+
+cd ..
+-----
